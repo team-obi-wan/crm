@@ -185,6 +185,20 @@
           }"
           @loadMore="deals.next()"
         />
+        <TextInput
+          v-if="tab.label === 'Contacts'"
+          v-model="search"
+          :placeholder="__('Search')"
+          class="mx-3 mt-4 shrink-0 sm:mx-5 sm:w-80"
+          :debounce="300"
+        >
+          <template #prefix>
+            <span
+              class="lucide-search h-4 w-4 text-ink-gray-6"
+              aria-hidden="true"
+            />
+          </template>
+        </TextInput>
         <ContactsListView
           v-if="tab.label === 'Contacts' && rows.length"
           v-model="pageLength"
@@ -274,6 +288,7 @@ import {
   FileUploader,
   Dropdown,
   Tabs,
+  TextInput,
   createListResource,
   usePageMeta,
   createResource,
@@ -481,10 +496,10 @@ const deals = createListResource({
   auto: true,
 })
 
+// not cached: a cached list would keep the search of the previous visit
 const contacts = createListResource({
   type: 'list',
   doctype: 'Contact',
-  cache: ['contacts', props.organizationId],
   fields: [
     'name',
     'full_name',
@@ -511,13 +526,31 @@ const dealsCount = createResource({
   auto: true,
 })
 
+// frappe.client.get_count does not declare or_filters, the reportview one reads it
 const contactsCount = createResource({
-  url: 'frappe.client.get_count',
-  params: {
+  url: 'frappe.desk.reportview.get_count',
+  makeParams: () => ({
     doctype: 'Contact',
-    filters: { company_name: props.organizationId },
-  },
+    filters: contacts.filters,
+    or_filters: contacts.orFilters,
+  }),
   auto: true,
+})
+
+const search = ref('')
+watch(search, (value) => {
+  const like = ['like', `%${value.trim()}%`]
+  // a slow response to the previous search must not replace this one
+  contacts.list.abort()
+  contactsCount.abort()
+  contacts.update({
+    start: 0,
+    orFilters: value.trim()
+      ? { full_name: like, email_id: like, mobile_no: like }
+      : undefined,
+  })
+  contacts.reload()
+  contactsCount.reload()
 })
 
 // the footer's page length switch refetches both lists from the first page
