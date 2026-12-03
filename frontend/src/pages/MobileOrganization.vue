@@ -377,10 +377,11 @@ const tabs = [
   },
 ]
 
+// deals and contacts are not cached: a cached list keeps the page length (and the
+// contact search) of the previous visit, while the page starts again from 20 rows
 const deals = createListResource({
   type: 'list',
   doctype: 'CRM Deal',
-  cache: ['deals', props.organizationId],
   fields: [
     'name',
     'organization',
@@ -400,7 +401,6 @@ const deals = createListResource({
   auto: true,
 })
 
-// not cached: a cached list would keep the search of the previous visit
 const contacts = createListResource({
   type: 'list',
   doctype: 'Contact',
